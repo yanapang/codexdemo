@@ -7,7 +7,8 @@
       "name": "project-docs-guardrails",
       "status": "completed",
       "started_at": "2026-05-08T23:34:45+0900",
-      "summary": "YouTube Channel Insight 제품 방향, 아키텍처 가드레일, ADR을 한국어 문서로 확정함"
+      "summary": "YouTube Channel Insight 제품 방향, 아키텍처 가드레일, ADR을 한국어 문서로 확정함",
+      "completed_at": "2026-05-08T23:36:26+0900"
     },
     {
       "step": 1,
