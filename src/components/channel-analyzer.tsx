@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, ReactNode, useState } from "react";
+import Image from "next/image";
 import { formatCompactNumber, formatDate } from "@/lib/format";
 import type { AnalyzeChannelApiResponse, AnalyzeChannelResponse } from "@/types/analysis";
 
@@ -104,7 +105,9 @@ function AnalysisResult({ result }: { result: AnalyzeChannelResponse }) {
 
       <div className="overview" aria-label="핵심 지표">
         <article className="profile">
-          {channel.thumbnailUrl ? <img src={channel.thumbnailUrl} alt={`${channel.title} 썸네일`} /> : null}
+          {channel.thumbnailUrl ? (
+            <Image src={channel.thumbnailUrl} alt={`${channel.title} 썸네일`} width={74} height={74} />
+          ) : null}
           <div>
             <h3>{channel.title}</h3>
             <p>{channel.description || "채널 설명이 없습니다."}</p>
@@ -132,7 +135,9 @@ function AnalysisResult({ result }: { result: AnalyzeChannelResponse }) {
           <div className="videos">
             {recentVideos.map((video) => (
               <article className="video" key={video.id}>
-                {video.thumbnailUrl ? <img src={video.thumbnailUrl} alt={`${video.title} 썸네일`} /> : null}
+                {video.thumbnailUrl ? (
+                  <Image src={video.thumbnailUrl} alt={`${video.title} 썸네일`} width={320} height={180} />
+                ) : null}
                 <div>
                   <h3>{video.title}</h3>
                   <p>
