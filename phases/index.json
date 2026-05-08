@@ -2,7 +2,8 @@
   "phases": [
     {
       "dir": "0-youtube-analysis-mvp",
-      "status": "pending"
+      "status": "completed",
+      "completed_at": "2026-05-08T23:45:49+0900"
     }
   ]
 }
