@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Review"
+  short_description: "Review changes against project guardrails"
+  default_prompt: "Use $project-review to review the current project changes."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Harness Workflow"
+  short_description: "Plan and execute phased Codex tasks"
+  default_prompt: "Use $harness-workflow to plan a phased implementation for this project."
