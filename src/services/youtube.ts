@@ -1,10 +1,22 @@
 import { parseYoutubeChannelInput } from "@/lib/youtube-url";
 import type { CollectedChannelData, YoutubeChannel, YoutubeVideo } from "@/types/youtube";
 
+export class YoutubeCollectionError extends Error {
+  constructor(
+    message: string,
+    readonly status: number = 500
+  ) {
+    super(message);
+    this.name = "YoutubeCollectionError";
+  }
+}
+
 type YoutubeListResponse<T> = {
   items?: T[];
   error?: {
     message?: string;
+    code?: number;
+    status?: string;
   };
 };
 
@@ -61,7 +73,7 @@ type VideoItem = {
 export async function collectYoutubeChannelData(channelInput: string): Promise<CollectedChannelData> {
   const apiKey = process.env.YOUTUBE_API_KEY;
   if (!apiKey) {
-    throw new Error("YOUTUBE_API_KEY 환경 변수가 필요합니다.");
+    throw new YoutubeCollectionError("서버에 YouTube API 키가 설정되어 있지 않습니다.", 500);
   }
 
   const lookup = parseYoutubeChannelInput(channelInput);
@@ -104,7 +116,7 @@ async function fetchChannel(
   );
   const channel = response.items?.[0];
   if (!channel) {
-    throw new Error("해당 YouTube 채널을 찾지 못했습니다.");
+    throw new YoutubeCollectionError("YouTube 채널을 찾지 못했습니다. URL 또는 핸들을 확인해 주세요.", 404);
   }
 
   return channel;
@@ -124,7 +136,7 @@ async function searchChannelId(query: string, apiKey: string): Promise<string> {
   const channelId = response.items?.[0]?.id?.channelId;
 
   if (!channelId) {
-    throw new Error("검색 결과에서 채널 ID를 찾지 못했습니다.");
+    throw new YoutubeCollectionError("검색 결과에서 YouTube 채널을 찾지 못했습니다. 더 정확한 채널 URL을 입력해 주세요.", 404);
   }
 
   return channelId;
@@ -163,10 +175,32 @@ async function youtubeGet<T extends { error?: { message?: string } }>(url: strin
   const payload = (await response.json()) as T;
 
   if (!response.ok) {
-    throw new Error(payload.error?.message ?? "YouTube API 요청에 실패했습니다.");
+    throw normalizeYoutubeApiError(response.status, payload.error?.message);
   }
 
   return payload;
+}
+
+function normalizeYoutubeApiError(status: number, message?: string): YoutubeCollectionError {
+  const lowerMessage = message?.toLowerCase() ?? "";
+
+  if (status === 403 && (lowerMessage.includes("quota") || lowerMessage.includes("exceeded"))) {
+    return new YoutubeCollectionError("YouTube API 할당량을 초과했습니다. 잠시 후 다시 시도해 주세요.", 503);
+  }
+
+  if (status === 400 && (lowerMessage.includes("api key") || lowerMessage.includes("key"))) {
+    return new YoutubeCollectionError("YouTube API 키 설정을 확인해 주세요.", 500);
+  }
+
+  if (status === 404) {
+    return new YoutubeCollectionError("YouTube 채널 또는 영상을 찾지 못했습니다.", 404);
+  }
+
+  if (status === 403) {
+    return new YoutubeCollectionError("YouTube API 요청 권한이 없습니다. API 키 권한을 확인해 주세요.", 500);
+  }
+
+  return new YoutubeCollectionError("YouTube 데이터를 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.", 502);
 }
 
 function mapChannel(item: YoutubeChannelItem): YoutubeChannel {

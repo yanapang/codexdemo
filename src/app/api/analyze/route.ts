@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { analyzeChannelWithOpenAI } from "@/services/channel-analysis";
-import { collectYoutubeChannelData } from "@/services/youtube";
+import { collectYoutubeChannelData, YoutubeCollectionError } from "@/services/youtube";
 import type { AnalyzeChannelResponse } from "@/types/analysis";
 
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as { channelUrl?: unknown };
-    if (typeof body.channelUrl !== "string") {
+    if (typeof body.channelUrl !== "string" || body.channelUrl.trim() === "") {
       return NextResponse.json({ error: "channelUrl 문자열이 필요합니다." }, { status: 400 });
     }
 
@@ -21,6 +21,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json(response);
   } catch (error) {
+    if (error instanceof YoutubeCollectionError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+
     const message = error instanceof Error ? error.message : "분석 중 알 수 없는 오류가 발생했습니다.";
     return NextResponse.json({ error: message }, { status: 500 });
   }

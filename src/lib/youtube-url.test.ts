@@ -30,6 +30,20 @@ describe("parseYoutubeChannelInput", () => {
     });
   });
 
+  it("keeps plain text as a search fallback query", () => {
+    expect(parseYoutubeChannelInput("OpenAI channel")).toEqual({
+      type: "search",
+      value: "OpenAI channel"
+    });
+  });
+
+  it("supports mobile YouTube handle URLs", () => {
+    expect(parseYoutubeChannelInput("https://m.youtube.com/@OpenAI")).toEqual({
+      type: "handle",
+      value: "@OpenAI"
+    });
+  });
+
   it("throws for non-youtube URLs", () => {
     expect(() => parseYoutubeChannelInput("https://example.com/@OpenAI")).toThrow("YouTube");
   });
