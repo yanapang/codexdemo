@@ -75,7 +75,7 @@ describe("POST /api/analyze", () => {
 
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
-      error: "channelUrl 문자열이 필요합니다."
+      error: "YouTube 채널 URL 또는 @handle을 입력한 뒤 다시 시도해 주세요."
     });
   });
 

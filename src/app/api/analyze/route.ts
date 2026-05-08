@@ -7,7 +7,10 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as { channelUrl?: unknown };
     if (typeof body.channelUrl !== "string" || body.channelUrl.trim() === "") {
-      return NextResponse.json({ error: "channelUrl 문자열이 필요합니다." }, { status: 400 });
+      return NextResponse.json(
+        { error: "YouTube 채널 URL 또는 @handle을 입력한 뒤 다시 시도해 주세요." },
+        { status: 400 }
+      );
     }
 
     const data = await collectYoutubeChannelData(body.channelUrl);

@@ -73,7 +73,10 @@ type VideoItem = {
 export async function collectYoutubeChannelData(channelInput: string): Promise<CollectedChannelData> {
   const apiKey = process.env.YOUTUBE_API_KEY;
   if (!apiKey) {
-    throw new YoutubeCollectionError("서버에 YouTube API 키가 설정되어 있지 않습니다.", 500);
+    throw new YoutubeCollectionError(
+      "서버에 YouTube API 키가 설정되어 있지 않습니다. .env.local에 YOUTUBE_API_KEY를 추가한 뒤 다시 시도해 주세요.",
+      500
+    );
   }
 
   const lookup = parseYoutubeChannelInput(channelInput);

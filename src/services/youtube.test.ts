@@ -194,7 +194,8 @@ describe("collectYoutubeChannelData", () => {
     vi.stubEnv("YOUTUBE_API_KEY", "");
 
     await expect(collectYoutubeChannelData("@focuslab")).rejects.toMatchObject({
-      message: "서버에 YouTube API 키가 설정되어 있지 않습니다.",
+      message:
+        "서버에 YouTube API 키가 설정되어 있지 않습니다. .env.local에 YOUTUBE_API_KEY를 추가한 뒤 다시 시도해 주세요.",
       status: 500
     } satisfies Partial<YoutubeCollectionError>);
   });
