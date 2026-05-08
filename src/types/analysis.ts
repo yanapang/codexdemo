@@ -1,3 +1,5 @@
+import type { CollectedChannelData } from "./youtube";
+
 export type ChannelAnalysis = {
   summary: string;
   audience: string;
@@ -8,8 +10,16 @@ export type ChannelAnalysis = {
   nextActions: string[];
 };
 
-export type AnalyzeChannelResponse = {
-  data: import("./youtube").CollectedChannelData;
+export type AnalyzeChannelSuccessResponse = {
+  data: CollectedChannelData;
   analysis: ChannelAnalysis;
   generatedBy: "openai" | "fallback";
 };
+
+export type AnalyzeChannelErrorResponse = {
+  error: string;
+};
+
+export type AnalyzeChannelResponse = AnalyzeChannelSuccessResponse;
+
+export type AnalyzeChannelApiResponse = AnalyzeChannelSuccessResponse | AnalyzeChannelErrorResponse;

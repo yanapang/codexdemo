@@ -1,12 +1,61 @@
 import type { ChannelAnalysis } from "@/types/analysis";
 import type { CollectedChannelData, YoutubeVideo } from "@/types/youtube";
 
+export const channelAnalysisJsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "summary",
+    "audience",
+    "positioning",
+    "contentPatterns",
+    "opportunities",
+    "risks",
+    "nextActions"
+  ],
+  properties: {
+    summary: {
+      type: "string",
+      description: "최근 채널 성과와 운영 방향을 2문장 이내로 요약합니다."
+    },
+    audience: {
+      type: "string",
+      description: "신규 시청자와 기존 시청자가 채널을 어떻게 받아들일지 설명합니다."
+    },
+    positioning: {
+      type: "string",
+      description: "채널의 주제, 톤, 대상 시청자, 차별화 지점을 정리합니다."
+    },
+    contentPatterns: {
+      type: "array",
+      description: "최근 영상 제목, 주제, 업로드 흐름, 반응 지표에서 반복되는 패턴입니다.",
+      items: { type: "string" }
+    },
+    opportunities: {
+      type: "array",
+      description: "다음 성장에 도움이 될 실험 후보입니다.",
+      items: { type: "string" }
+    },
+    risks: {
+      type: "array",
+      description: "성장을 막을 수 있는 콘텐츠, 포지셔닝, 운영상의 위험입니다.",
+      items: { type: "string" }
+    },
+    nextActions: {
+      type: "array",
+      description: "우선순위가 높은 실행 작업입니다.",
+      items: { type: "string" }
+    }
+  }
+} as const;
+
 type OpenAIResponse = {
   output_text?: string;
   output?: Array<{
     content?: Array<{
       type?: string;
       text?: string;
+      refusal?: string;
     }>;
   }>;
   error?: {
@@ -17,16 +66,19 @@ type OpenAIResponse = {
 export function buildChannelAnalysisPrompt(data: CollectedChannelData): string {
   const videoLines = data.recentVideos
     .map((video, index) => {
+      const engagementRate = calculateEngagementRate(video);
       return `${index + 1}. ${video.title} | 조회 ${video.viewCount ?? "unknown"} | 좋아요 ${
         video.likeCount ?? "unknown"
-      } | 댓글 ${video.commentCount ?? "unknown"} | 게시 ${video.publishedAt}`;
+      } | 댓글 ${video.commentCount ?? "unknown"} | 참여율 ${engagementRate} | 게시 ${video.publishedAt}`;
     })
     .join("\n");
 
   return [
-    "다음 YouTube 채널 데이터를 한국어로 분석해 주세요.",
-    "출력은 JSON만 반환하고, summary/audience/positioning/contentPatterns/opportunities/risks/nextActions 키를 사용하세요.",
-    "각 배열 항목은 실무자가 바로 실행할 수 있게 구체적으로 작성하세요.",
+    "다음 YouTube 공개 채널 데이터를 한국어 전략 리포트로 분석해 주세요.",
+    "최근 12개 공개 영상만 근거로 삼고, 확인되지 않은 비공개 Studio 지표나 장기 추세를 추정하지 마세요.",
+    "summary, audience, positioning은 간결한 문장으로 작성하세요.",
+    "contentPatterns, opportunities, risks, nextActions 배열은 각각 3~5개 항목으로 작성하세요.",
+    "각 배열 항목은 크리에이터가 바로 실행하거나 점검할 수 있게 구체적으로 작성하세요.",
     "",
     `채널명: ${data.channel.title}`,
     `설명: ${data.channel.description}`,
@@ -56,8 +108,18 @@ export async function analyzeChannelWithOpenAI(data: CollectedChannelData): Prom
     body: JSON.stringify({
       model,
       instructions:
-        "You are a YouTube channel strategist. Return only valid JSON in Korean with concise, actionable insights.",
-      input: buildChannelAnalysisPrompt(data)
+        "You are a YouTube channel strategist. Write in Korean. Use only the provided public channel data and return the required structured analysis.",
+      input: buildChannelAnalysisPrompt(data),
+      text: {
+        format: {
+          type: "json_schema",
+          name: "channel_analysis",
+          description: "A Korean strategic analysis report for a public YouTube channel.",
+          strict: true,
+          schema: channelAnalysisJsonSchema
+        }
+      },
+      store: false
     })
   });
   const payload = (await response.json()) as OpenAIResponse;
@@ -67,6 +129,10 @@ export async function analyzeChannelWithOpenAI(data: CollectedChannelData): Prom
   }
 
   const text = payload.output_text ?? extractOutputText(payload);
+  if (!text) {
+    throw new Error("OpenAI 분석 응답이 비어 있습니다.");
+  }
+
   return parseAnalysis(text);
 }
 
@@ -117,6 +183,15 @@ function parseAnalysis(text: string): ChannelAnalysis {
 }
 
 function extractOutputText(payload: OpenAIResponse): string {
+  const refusal = payload.output
+    ?.flatMap((item) => item.content ?? [])
+    .map((content) => content.refusal)
+    .find(Boolean);
+
+  if (refusal) {
+    throw new Error(`OpenAI 분석 요청이 거절되었습니다: ${refusal}`);
+  }
+
   return (
     payload.output
       ?.flatMap((item) => item.content ?? [])
@@ -132,6 +207,15 @@ function requireString(value: unknown, key: string): string {
   }
 
   return value;
+}
+
+function calculateEngagementRate(video: YoutubeVideo): string {
+  if (!video.viewCount || video.viewCount <= 0) {
+    return "unknown";
+  }
+
+  const reactions = (video.likeCount ?? 0) + (video.commentCount ?? 0);
+  return `${((reactions / video.viewCount) * 100).toFixed(2)}%`;
 }
 
 function requireStringArray(value: unknown, key: string): string[] {

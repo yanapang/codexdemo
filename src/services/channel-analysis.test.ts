@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { buildChannelAnalysisPrompt, buildFallbackAnalysis } from "./channel-analysis";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { analyzeChannelWithOpenAI, buildChannelAnalysisPrompt, buildFallbackAnalysis } from "./channel-analysis";
 import type { CollectedChannelData } from "@/types/youtube";
 
 const collected: CollectedChannelData = {
@@ -44,6 +44,11 @@ const collected: CollectedChannelData = {
 };
 
 describe("channel analysis helpers", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
   it("builds a compact Korean analysis prompt with channel and video data", () => {
     const prompt = buildChannelAnalysisPrompt(collected);
 
@@ -54,10 +59,61 @@ describe("channel analysis helpers", () => {
   });
 
   it("creates a deterministic fallback analysis from collected data", () => {
+    vi.stubEnv("OPENAI_API_KEY", "");
+
     const analysis = buildFallbackAnalysis(collected);
 
     expect(analysis.summary).toContain("Focus Lab");
     expect(analysis.opportunities.length).toBeGreaterThan(0);
     expect(analysis.contentPatterns[0]).toContain("평균 조회수");
+  });
+
+  it("calls the OpenAI Responses API with a strict structured output schema", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "test-key");
+    vi.stubEnv("OPENAI_MODEL", "gpt-test");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        output_text: JSON.stringify({
+          summary: "요약",
+          audience: "시청자",
+          positioning: "포지셔닝",
+          contentPatterns: ["패턴"],
+          opportunities: ["기회"],
+          risks: ["리스크"],
+          nextActions: ["액션"]
+        })
+      })
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const analysis = await analyzeChannelWithOpenAI(collected);
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.openai.com/v1/responses",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({
+          Authorization: "Bearer test-key"
+        })
+      })
+    );
+    expect(body.model).toBe("gpt-test");
+    expect(body.text.format).toMatchObject({
+      type: "json_schema",
+      name: "channel_analysis",
+      strict: true
+    });
+    expect(body.text.format.schema.required).toEqual([
+      "summary",
+      "audience",
+      "positioning",
+      "contentPatterns",
+      "opportunities",
+      "risks",
+      "nextActions"
+    ]);
+    expect(analysis.nextActions).toEqual(["액션"]);
   });
 });
